@@ -7,6 +7,7 @@ mkdirSync('data', { recursive: true });
 const load = (f, d) => existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : d;
 const feed = load('data/feed.json', { updated: null, items: [] });
 const state = load('data/state.json', { seen: {}, rr: 0, lastDigest: '' });
+state.prr = state.prr || 0;
 
 const G = 'hl=ko&gl=KR&ceid=KR:ko';
 const urlOf = s => s.topic
@@ -45,6 +46,62 @@ async function push(body) {
   const r = await fetch('https://ntfy.sh/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: cfg.ntfyTopic, ...body }) });
   if (!r.ok) console.log('ntfy', r.status, await r.text());
   return r.ok;
+}
+
+
+/* ---------- 최신 해외 연구(PubMed) + 한글 번역 ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const EU = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
+async function tr(text) {
+  if (!text) return '';
+  if (process.env.MOCK) return '[번역] ' + text;
+  try {
+    const e = cfg.papers.translateEmail ? `&de=${encodeURIComponent(cfg.papers.translateEmail)}` : '';
+    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 480))}&langpair=en|ko${e}`);
+    const j = await r.json();
+    const t = j?.responseData?.translatedText || '';
+    if (j?.responseStatus !== 200 || !t || /MYMEMORY WARNING|QUOTA/i.test(t)) { console.log('번역 실패', j?.responseStatus, t.slice(0, 60)); return ''; }
+    return t;
+  } catch (e) { console.log('번역 오류', e.message); return ''; }
+}
+async function esearch(q) {
+  if (process.env.MOCK) return [];
+  const u = `${EU}esearch.fcgi?db=pubmed&retmode=json&retmax=8&sort=pub_date&datetype=edat&reldate=${cfg.papers.reldate}&term=${encodeURIComponent(q + ' AND hasabstract AND english[la]')}`;
+  try { const j = await (await fetch(u)).json(); return j?.esearchresult?.idlist || []; } catch (e) { console.log('PubMed 검색 오류', e.message); return []; }
+}
+async function efetch(ids) {
+  const xml = await (await fetch(`${EU}efetch.fcgi?db=pubmed&retmode=xml&id=${ids.join(',')}`)).text();
+  return [...xml.matchAll(/<PubmedArticle>([\s\S]*?)<\/PubmedArticle>/g)].map(([, a]) => {
+    const pmid = (a.match(/<PMID[^>]*>(\d+)<\/PMID>/) || [])[1];
+    const strip = x => ent((x || '').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+    const title = strip((a.match(/<ArticleTitle>([\s\S]*?)<\/ArticleTitle>/) || [])[1]);
+    const jn = strip((a.match(/<ISOAbbreviation>([\s\S]*?)<\/ISOAbbreviation>/) || a.match(/<Title>([\s\S]*?)<\/Title>/) || [])[1]);
+    const parts = [...a.matchAll(/<AbstractText([^>]*)>([\s\S]*?)<\/AbstractText>/g)].map(m => ({ label: (m[1].match(/Label="([^"]+)"/) || [])[1] || '', text: strip(m[2]) }));
+    const concl = parts.find(p => /CONCLUSION|INTERPRETATION|SIGNIFICANCE/i.test(p.label)) || null;
+    let key = concl ? concl.text : (parts.map(p => p.text).join(' ').split(/(?<=\.)\s+/).slice(-2).join(' '));
+    const type = /<PublicationType[^>]*>(Randomized Controlled Trial|Meta-Analysis|Systematic Review)<\/PublicationType>/.exec(a)?.[1] || '';
+    return { pmid, title, jn, key: key.slice(0, 420), type };
+  }).filter(x => x.pmid && x.title);
+}
+const TYPE_KO = { 'Randomized Controlled Trial': 'RCT', 'Meta-Analysis': '메타분석', 'Systematic Review': '체계적 고찰' };
+async function papers() {
+  const P = cfg.papers; if (!P) return [];
+  const qs = P.queries, out = [];
+  // 이번 실행에 볼 질의를 돌아가며 고른다(뇌 관련 질의가 절반쯤 되도록 목록 순서로 배치)
+  for (let n = 0; n < qs.length && out.length < P.addPerRun; n++) {
+    const q = qs[(state.prr + n) % qs.length];
+    const ids = (await esearch(q.q)).filter(id => !state.seen['p' + id]);
+    await sleep(400);
+    if (!ids.length) continue;
+    const [a] = await efetch([ids[0]]); await sleep(400);
+    if (!a) continue;
+    state.seen['p' + a.pmid] = Date.now();
+    const ko = await tr(a.title), sum = await tr(a.key);
+    out.push({ id: 'p' + a.pmid, sec: 'paper', sub: q.name, t: ko || a.title, en: a.title, sum: sum || a.key, src: a.jn, kind: TYPE_KO[a.type] || '', url: `https://pubmed.ncbi.nlm.nih.gov/${a.pmid}/`, time: Date.now(), added: Date.now(), sent: false });
+    state.prr = (state.prr + n + 1) % qs.length; n = -1;
+    if (out.length >= P.addPerRun) break;
+  }
+  return out;
 }
 
 const now = Date.now();
@@ -99,11 +156,25 @@ if (!quiet) {
     if (ok) { i.sent = true; sent++; }
   }
   if (firstRun) feed.items.forEach(i => { if (!i.sent) i.sent = 'skip'; });
+  const ps = await papers();
+  feed.items = [...ps, ...feed.items];
+  for (const p of ps.slice(0, cfg.papers.perRun)) {
+    const ok = await push({
+      title: `[최신 연구] ${p.t}`,
+      message: `${p.sum}\n출처: ${p.src}${p.kind ? ' · ' + p.kind : ''} · ${p.sub}`,
+      click: p.url,
+      tags: ['microscope'],
+      actions: [{ action: 'view', label: '목록 보기', url: cfg.appUrl }]
+    });
+    if (ok) { p.sent = true; sent++; }
+  }
+  ps.forEach(p => { if (!p.sent) p.sent = 'skip'; });
+  console.log(`논문 ${ps.length}건 추가`);
 }
 
 feed.items = feed.items.slice(0, cfg.keep);
 feed.updated = now;
-feed.sections = cfg.sections.map(({ id, name }) => ({ id, name }));
+feed.sections = [{ id: 'paper', name: '최신 연구' }, ...cfg.sections.map(({ id, name }) => ({ id, name }))];
 for (const [k, t] of Object.entries(state.seen)) if (now - t > 4 * 86400e3) delete state.seen[k];
 writeFileSync('data/feed.json', JSON.stringify(feed));
 writeFileSync('data/state.json', JSON.stringify(state));

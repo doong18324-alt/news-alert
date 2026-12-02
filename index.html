@@ -29,6 +29,10 @@ a.card:active{transform:scale(.99)}
 .sec{font-weight:700;color:var(--acc)}
 .dot{width:7px;height:7px;border-radius:50%;background:#ff3b30;display:inline-block}
 .t{font-size:19px;font-weight:600;line-height:1.42;letter-spacing:-.02em}
+.en{font-size:14px;color:var(--sub);margin-top:4px;line-height:1.4}
+.sum{font-size:16px;line-height:1.55;margin-top:8px;color:var(--ink);opacity:.85;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.kind{font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(94,92,230,.14);color:#5e5ce6}
+a.card.paper{border-left:4px solid #5e5ce6}
 .empty{color:var(--sub);text-align:center;padding:40px 0}
 details.setup{background:var(--card);border-radius:16px;padding:12px 16px;margin:6px 0 14px;font-size:15px;line-height:1.6}
 details.setup summary{font-weight:700;cursor:pointer}
@@ -45,7 +49,7 @@ details.setup summary{font-weight:700;cursor:pointer}
     <ol style="padding-left:20px;margin:8px 0">
       <li>ntfy 앱을 엽니다.</li>
       <li>오른쪽 아래 <b>+</b>(구독)를 누르고, 아래 주제 이름을 넣습니다. 서버는 기본값(ntfy.sh) 그대로 둡니다.</li>
-      <li>구독하면 1시간마다 분야별 새 기사가 알림으로 옵니다. 밤 11시~아침 7시에는 쌓아 두었다가 아침 7시에 한 번에 알려 드립니다.</li>
+      <li>구독하면 1시간마다 분야별 새 기사와 최신 해외 연구 1편(한글 번역)이 알림으로 옵니다. 밤 11시~아침 7시에는 쌓아 두었다가 아침 7시에 한 번에 알려 드립니다.</li>
     </ol>
     <div class="topic"><code id="topic"></code><button class="btn" id="copy">복사</button></div>
   </details>
@@ -76,7 +80,8 @@ function render() {
   let html = '', last = '';
   for (const i of items.slice(0, shown)) {
     const d = dayOf(i.time); if (d !== last) { html += `<div class="day">${d}</div>`; last = d; }
-    html += `<a class="card" href="${esc(i.url)}" target="_blank" rel="noopener"><div class="meta">${i.sent === true ? '<span class="dot" title="알림 보냄"></span>' : ''}<span class="sec">${esc(names[i.sec] || '')}</span><span>${esc(i.src)}</span><span>· ${ago(i.time)}</span></div><div class="t">${esc(i.t)}</div></a>`;
+    if (i.sec === 'paper') html += `<a class="card paper" href="${esc(i.url)}" target="_blank" rel="noopener"><div class="meta">${i.sent === true ? '<span class="dot" title="알림 보냄"></span>' : ''}<span class="sec">${esc(i.sub || '최신 연구')}</span>${i.kind ? `<span class="kind">${esc(i.kind)}</span>` : ''}<span>${esc(i.src)}</span><span>· ${ago(i.time)}</span></div><div class="t">${esc(i.t)}</div>${i.en && i.en !== i.t ? `<div class="en">${esc(i.en)}</div>` : ''}${i.sum ? `<div class="sum">${esc(i.sum)}</div>` : ''}</a>`;
+    else html += `<a class="card" href="${esc(i.url)}" target="_blank" rel="noopener"><div class="meta">${i.sent === true ? '<span class="dot" title="알림 보냄"></span>' : ''}<span class="sec">${esc(names[i.sec] || '')}</span><span>${esc(i.src)}</span><span>· ${ago(i.time)}</span></div><div class="t">${esc(i.t)}</div></a>`;
   }
   if (items.length > shown) html += `<button class="btn more" id="more">더 보기 (${items.length - shown}건)</button>`;
   $('#list').innerHTML = html;
