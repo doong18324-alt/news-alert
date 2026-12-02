@@ -16,6 +16,9 @@ const urlOf = s => s.topic
 
 const ent = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&apos;/g, "'").replace(/&nbsp;/g, ' ').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/&amp;/g, '&');
 const tag = (x, t) => { const m = x.match(new RegExp(`<${t}[^>]*>([\\s\\S]*?)</${t}>`)); return m ? ent(m[1]).trim() : ''; };
+const bg = t => { const n = t.replace(/\s*-\s*[^-]+$/, '').replace(/\[[^\]]*\]|\([^)]*\)/g, '').replace(/[^0-9A-Za-z가-힣]/g, ''); const b = new Set(); for (let k = 0; k < n.length - 1; k++) b.add(n.slice(k, k + 2)); return b; };
+// 제목 글자쌍이 짧은 쪽 기준 65% 이상 겹치면 같은 기사로 본다
+const similar = (a, b) => { const A = bg(a), B = bg(b); if (A.size < 6 || B.size < 6) return false; let c = 0; for (const x of A) if (B.has(x)) c++; return c / Math.min(A.size, B.size) >= 0.65; };
 const norm = t => t.replace(/\s*-\s*[^-]+$/, '').replace(/[^0-9A-Za-z가-힣]/g, '').slice(0, 40);
 const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 
@@ -114,8 +117,10 @@ const all = (await Promise.all(cfg.sections.map(get))).flat()
   .sort((a, b) => b.time - a.time);
 const firstRun = !Object.keys(state.seen).length;
 const fresh = [];
+const recent = feed.items.filter(r => r.sec !== 'paper' && now - (r.added || r.time) < 2 * 86400e3);
 for (const i of all) {
-  if (state.seen[i.id] || fresh.some(f => f.id === i.id)) continue;
+  if (state.seen[i.id] || fresh.some(f => f.id === i.id || similar(f.t, i.t))) continue;
+  if (recent.some(r => similar(r.t, i.t))) { state.seen[i.id] = now; continue; }
   fresh.push({ ...i, added: now, sent: false });
 }
 fresh.forEach(i => state.seen[i.id] = now);
@@ -137,9 +142,10 @@ if (!quiet) {
   const pool = feed.items.filter(i => !i.sent && now - i.time < 6 * 3600e3);
   const ids = cfg.sections.map(s => s.id);
   const pick = [];
+  const sentRecent = feed.items.filter(r => r.sent === true && r.sec !== 'paper' && now - (r.added || r.time) < 2 * 86400e3);
   for (let n = 0; n < ids.length * 3 && pick.length < cfg.perRun; n++) {
     const sid = ids[(state.rr + n) % ids.length];
-    const c = pool.find(i => i.sec === sid && !pick.includes(i));
+    const c = pool.find(i => i.sec === sid && !pick.includes(i) && !pick.some(q => similar(q.t, i.t)) && !sentRecent.some(r => similar(r.t, i.t)));
     if (c) pick.push(c);
   }
   state.rr = (state.rr + pick.length) % ids.length;
