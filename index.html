@@ -33,6 +33,15 @@ a.card:active{transform:scale(.99)}
 .sum{font-size:16px;line-height:1.55;margin-top:8px;color:var(--ink);opacity:.85;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .kind{font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(94,92,230,.14);color:#5e5ce6}
 a.card.paper{border-left:4px solid #5e5ce6}
+.detail .back{border:0;background:none;color:var(--acc);font:600 17px Pretendard,sans-serif;padding:6px 0;cursor:pointer}
+.detail h2{font-size:24px;line-height:1.4;letter-spacing:-.02em;margin:8px 0 6px}
+.box{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
+.box h3{font-size:15px;margin:0 0 8px;color:var(--sub)}
+.ab p{font-size:17px;line-height:1.7;margin:0 0 12px}
+.ab b{display:block;font-size:13px;color:#5e5ce6;letter-spacing:.02em;margin-bottom:2px}
+.ab .orig{font-size:14px;color:var(--sub);margin-top:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ghost{background:var(--bg);color:var(--ink)}
 .empty{color:var(--sub);text-align:center;padding:40px 0}
 details.setup{background:var(--card);border-radius:16px;padding:12px 16px;margin:6px 0 14px;font-size:15px;line-height:1.6}
 details.setup summary{font-weight:700;cursor:pointer}
@@ -43,7 +52,8 @@ details.setup summary{font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="detail" hidden></div>
+<div class="wrap" id="main">
   <header><h1>지식 알림</h1><div class="upd" id="upd"></div></header>
   <details class="setup" id="setup"><summary>휴대폰 알림 받기 설정</summary>
     <ol style="padding-left:20px;margin:8px 0">
@@ -80,18 +90,85 @@ function render() {
   let html = '', last = '';
   for (const i of items.slice(0, shown)) {
     const d = dayOf(i.time); if (d !== last) { html += `<div class="day">${d}</div>`; last = d; }
-    if (i.sec === 'paper') html += `<a class="card paper" href="${esc(i.url)}" target="_blank" rel="noopener"><div class="meta">${i.sent === true ? '<span class="dot" title="알림 보냄"></span>' : ''}<span class="sec">${esc(i.sub || '최신 연구')}</span>${i.kind ? `<span class="kind">${esc(i.kind)}</span>` : ''}<span>${esc(i.src)}</span><span>· ${ago(i.time)}</span></div><div class="t">${esc(i.t)}</div>${i.en && i.en !== i.t ? `<div class="en">${esc(i.en)}</div>` : ''}${i.sum ? `<div class="sum">${esc(i.sum)}</div>` : ''}</a>`;
+    if (i.sec === 'paper') html += `<a class="card paper" href="#/p/${esc(i.pmid || i.id.slice(1))}"><div class="meta">${i.sent === true ? '<span class="dot" title="알림 보냄"></span>' : ''}<span class="sec">${esc(i.sub || '최신 연구')}</span>${i.kind ? `<span class="kind">${esc(i.kind)}</span>` : ''}<span>${esc(i.src)}</span><span>· ${ago(i.time)}</span></div><div class="t">${esc(i.t)}</div>${i.en && i.en !== i.t ? `<div class="en">${esc(i.en)}</div>` : ''}${i.sum ? `<div class="sum">${esc(i.sum)}</div>` : ''}</a>`;
     else html += `<a class="card" href="${esc(i.url)}" target="_blank" rel="noopener"><div class="meta">${i.sent === true ? '<span class="dot" title="알림 보냄"></span>' : ''}<span class="sec">${esc(names[i.sec] || '')}</span><span>${esc(i.src)}</span><span>· ${ago(i.time)}</span></div><div class="t">${esc(i.t)}</div></a>`;
   }
   if (items.length > shown) html += `<button class="btn more" id="more">더 보기 (${items.length - shown}건)</button>`;
   $('#list').innerHTML = html;
   if ($('#more')) $('#more').onclick = () => { shown += 60; render(); };
 }
+
+
+/* ---------- 논문 상세: 초록 전체를 PubMed에서 불러와 한글로 번역 ---------- */
+const EU = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
+async function abstractOf(pmid) {
+  const xml = await (await fetch(`${EU}efetch.fcgi?db=pubmed&retmode=xml&id=${pmid}`)).text();
+  const d = new DOMParser().parseFromString(xml, 'text/xml');
+  const tx = n => (n?.textContent || '').replace(/\s+/g, ' ').trim();
+  return {
+    title: tx(d.querySelector('ArticleTitle')), jn: tx(d.querySelector('Journal > Title')),
+    date: tx(d.querySelector('ArticleDate Year')) ? `${tx(d.querySelector('ArticleDate Year'))}.${tx(d.querySelector('ArticleDate Month'))}.${tx(d.querySelector('ArticleDate Day'))}` : tx(d.querySelector('PubDate Year')),
+    parts: [...d.querySelectorAll('Abstract AbstractText')].map(n => ({ label: n.getAttribute('Label') || '', text: tx(n) })),
+    doi: tx([...d.querySelectorAll('ArticleId')].find(n => n.getAttribute('IdType') === 'doi'))
+  };
+}
+let tModel = null;
+async function translate(text) {
+  try {
+    if ('Translator' in self) {   // 크롬 데스크톱: 기기 안 번역
+      if (!tModel) tModel = await Translator.create({ sourceLanguage: 'en', targetLanguage: 'ko' });
+      return await tModel.translate(text);
+    }
+  } catch (e) {}
+  const chunks = text.match(/[^.!?]+[.!?]*\s*/g) || [text], out = [];
+  let buf = '';
+  for (const c of chunks) { if ((buf + c).length > 450) { out.push(buf); buf = ''; } buf += c; }
+  if (buf) out.push(buf);
+  const res = [];
+  for (const c of out) {
+    const j = await (await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(c)}&langpair=en|ko`)).json();
+    const t = j?.responseData?.translatedText;
+    if (j?.responseStatus !== 200 || !t || /MYMEMORY WARNING/i.test(t)) throw new Error('quota');
+    res.push(t);
+  }
+  return res.join(' ');
+}
+async function showPaper(pmid) {
+  const box = $('#detail'); $('#main').hidden = true; box.hidden = false; scrollTo(0, 0);
+  const it = feed?.items.find(i => i.id === 'p' + pmid) || {};
+  box.innerHTML = `<div class="detail"><button class="back" onclick="history.length > 1 ? history.back() : (location.hash = '')">‹ 목록</button>
+    <div class="meta" style="margin-top:6px"><span class="sec">${esc(it.sub || '최신 연구')}</span>${it.kind ? `<span class="kind">${esc(it.kind)}</span>` : ''}<span id="djn">${esc(it.src || '')}</span></div>
+    <h2>${esc(it.t || '')}</h2><div class="en" id="den">${esc(it.en || '')}</div>
+    ${it.sum ? `<div class="box"><h3>핵심 결론</h3><div style="font-size:17px;line-height:1.65">${esc(it.sum)}</div></div>` : ''}
+    <div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">초록 전체</h3><button class="btn" id="tbtn" hidden>한국어로 번역</button></div><div class="ab" id="ab" lang="en" style="margin-top:10px">불러오는 중…</div></div>
+    <div class="row"><a class="btn" href="https://pubmed.ncbi.nlm.nih.gov/${pmid}/" target="_blank" rel="noopener">PubMed 원문</a><a class="btn ghost" id="doi" hidden target="_blank" rel="noopener">저널 페이지</a></div></div>`;
+  let a;
+  try { a = await abstractOf(pmid); } catch (e) { $('#ab').textContent = '초록을 불러오지 못했습니다. PubMed 원문에서 확인해 주세요.'; return; }
+  if (!it.t) { box.querySelector('h2').textContent = a.title; }
+  if (!it.src) $('#djn').textContent = a.jn;
+  if (a.doi) { $('#doi').href = 'https://doi.org/' + a.doi; $('#doi').hidden = false; }
+  const draw = (ko) => $('#ab').innerHTML = a.parts.map((p, k) => `<p>${p.label ? `<b>${esc(p.label)}</b>` : ''}${esc(ko ? ko[k] : p.text)}${ko ? `<span class="orig" style="display:block">${esc(p.text)}</span>` : ''}</p>`).join('') || '초록이 없습니다.';
+  draw(null);
+  const tb = $('#tbtn'); tb.hidden = !a.parts.length;
+  const run = async () => {
+    tb.disabled = true; tb.textContent = '번역 중…';
+    try { const ko = []; for (const p of a.parts) ko.push(await translate(p.text)); draw(ko); $('#ab').lang = 'ko'; tb.hidden = true; }
+    catch (e) { tb.disabled = false; tb.textContent = '한국어로 번역'; $('#ab').insertAdjacentHTML('afterbegin', '<p class="orig">오늘 무료 번역 한도를 넘었습니다. 사파리·크롬의 페이지 번역 기능(주소창 메뉴의 "번역")을 써 주세요.</p>'); }
+  };
+  tb.onclick = run;
+  if ('Translator' in self) run();
+}
+function route() {
+  const m = location.hash.match(/^#\/p\/(\d+)/);
+  if (m) showPaper(m[1]); else { $('#detail').hidden = true; $('#main').hidden = false; }
+}
+addEventListener('hashchange', route);
+
 (async () => {
   fetch('config.json?t=' + Date.now()).then(r => r.json()).then(c => { $('#topic').textContent = c.ntfyTopic; }).catch(() => {});
   $('#copy').onclick = () => navigator.clipboard.writeText($('#topic').textContent).then(() => { $('#copy').textContent = '복사됨'; setTimeout(() => $('#copy').textContent = '복사', 1500); });
   if (!localStorage.getItem('setupSeen')) { $('#setup').open = true; localStorage.setItem('setupSeen', '1'); }
-  feed = await load(); render();
+  feed = await load(); render(); route();
   setInterval(async () => { const f = await load(); if (f) { feed = f; render(); } }, 5 * 60000);
 })();
 </script>

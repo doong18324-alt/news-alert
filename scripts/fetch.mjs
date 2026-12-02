@@ -66,7 +66,7 @@ async function tr(text) {
 }
 async function esearch(q) {
   if (process.env.MOCK) return [];
-  const u = `${EU}esearch.fcgi?db=pubmed&retmode=json&retmax=8&sort=pub_date&datetype=edat&reldate=${cfg.papers.reldate}&term=${encodeURIComponent(q + ' AND hasabstract AND english[la]')}`;
+  const u = `${EU}esearch.fcgi?db=pubmed&retmode=json&retmax=10&sort=pub_date&datetype=edat&reldate=${cfg.papers.reldate}&term=${encodeURIComponent(q + ' AND hasabstract AND english[la]')}`;
   try { const j = await (await fetch(u)).json(); return j?.esearchresult?.idlist || []; } catch (e) { console.log('PubMed 검색 오류', e.message); return []; }
 }
 async function efetch(ids) {
@@ -86,22 +86,20 @@ async function efetch(ids) {
 const TYPE_KO = { 'Randomized Controlled Trial': 'RCT', 'Meta-Analysis': '메타분석', 'Systematic Review': '체계적 고찰' };
 async function papers() {
   const P = cfg.papers; if (!P) return [];
-  const qs = P.queries, out = [];
-  // 이번 실행에 볼 질의를 돌아가며 고른다(뇌 관련 질의가 절반쯤 되도록 목록 순서로 배치)
-  for (let n = 0; n < qs.length && out.length < P.addPerRun; n++) {
-    const q = qs[(state.prr + n) % qs.length];
-    const ids = (await esearch(q.q)).filter(id => !state.seen['p' + id]);
+  const fam = P.families, out = [];
+  // 세 계열 중 2곳을 돌아가며 고른다: (1,2) → (3,1) → (2,3) ...
+  for (let n = 0; n < fam.length && out.length < P.perRun; n++) {
+    const f = fam[(state.prr + n) % fam.length];
+    const ids = (await esearch(`${f.ta} AND ${P.topic}`)).filter(id => !state.seen['p' + id]);
     await sleep(400);
-    if (!ids.length) continue;
+    if (!ids.length) { console.log(f.name, '새 논문 없음'); continue; }
     const [a] = await efetch([ids[0]]); await sleep(400);
     if (!a) continue;
     state.seen['p' + a.pmid] = Date.now();
-    const first = out.length === 0;
-    const ko = first ? await tr(a.title) : '', sum = first ? await tr(a.key) : '';
-    out.push({ id: 'p' + a.pmid, sec: 'paper', sub: q.name, t: ko || a.title, en: a.title, sum: sum || a.key, src: a.jn, kind: TYPE_KO[a.type] || '', url: `https://pubmed-ncbi-nlm-nih-gov.translate.goog/${a.pmid}/?_x_tr_sl=en&_x_tr_tl=ko&_x_tr_hl=ko`, orig: `https://pubmed.ncbi.nlm.nih.gov/${a.pmid}/`, time: Date.now(), added: Date.now(), sent: false });
-    state.prr = (state.prr + n + 1) % qs.length; n = -1;
-    if (out.length >= P.addPerRun) break;
+    const ko = await tr(a.title), sum = await tr(a.key);
+    out.push({ id: 'p' + a.pmid, pmid: a.pmid, sec: 'paper', sub: f.name, t: ko || a.title, en: a.title, sum: sum || a.key, src: a.jn, kind: TYPE_KO[a.type] || '', url: `${cfg.appUrl}#/p/${a.pmid}`, orig: `https://pubmed.ncbi.nlm.nih.gov/${a.pmid}/`, time: Date.now(), added: Date.now(), sent: false });
   }
+  state.prr = (state.prr + P.perRun) % fam.length;
   return out;
 }
 

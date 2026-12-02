@@ -58,50 +58,25 @@
     }
   ],
   "papers": {
-    "perRun": 1,
-    "addPerRun": 2,
-    "reldate": 3,
+    "perRun": 2,
+    "reldate": 21,
     "translateEmail": "",
-    "queries": [
+    "topic": "(brain[tiab] OR neuro*[tiab] OR cognit*[tiab] OR dementia[tiab] OR pain[tiab] OR aging[tiab] OR older adults[tiab] OR exercise[tiab] OR physical activity[tiab] OR frailty[tiab] OR sarcopenia[tiab] OR rehabilitation[tiab] OR musculoskeletal[tiab] OR stroke[tiab] OR digital health[tiab] OR artificial intelligence[tiab])",
+    "families": [
       {
-        "id": "stim",
-        "name": "뇌자극(tDCS·TMS)",
-        "q": "(transcranial direct current stimulation[tiab] OR transcranial magnetic stimulation[tiab] OR neuromodulation[tiab])"
+        "id": "nature",
+        "name": "Nature 계열",
+        "ta": "(Nature[ta] OR Nat Neurosci[ta] OR Nat Med[ta] OR Nat Aging[ta] OR Nat Rev Neurosci[ta] OR Nat Rev Neurol[ta] OR Nat Hum Behav[ta])"
       },
       {
-        "id": "frail",
-        "name": "노쇠·근감소",
-        "q": "(frailty[tiab] OR sarcopenia[tiab]) AND (exercise[tiab] OR physical activity[tiab] OR training[tiab])"
+        "id": "jama",
+        "name": "JAMA 계열",
+        "ta": "(JAMA[ta] OR JAMA Neurol[ta] OR JAMA Netw Open[ta] OR JAMA Intern Med[ta] OR JAMA Psychiatry[ta])"
       },
       {
-        "id": "cog",
-        "name": "인지·치매와 운동",
-        "q": "(cognitive decline[tiab] OR dementia[tiab] OR cognitive function[tiab]) AND (exercise[tiab] OR physical activity[tiab])"
-      },
-      {
-        "id": "msk",
-        "name": "근골격 재활",
-        "q": "(low back pain[tiab] OR knee osteoarthritis[tiab] OR neck pain[tiab] OR musculoskeletal[tiab]) AND (rehabilitation[tiab] OR exercise therapy[tiab] OR physiotherapy[tiab])"
-      },
-      {
-        "id": "painbrain",
-        "name": "통증 신경과학",
-        "q": "(chronic pain[tiab]) AND (central sensitization[tiab] OR nociplastic[tiab] OR brain[tiab] OR cortical[tiab])"
-      },
-      {
-        "id": "digital",
-        "name": "디지털헬스·AI",
-        "q": "(artificial intelligence[tiab] OR machine learning[tiab] OR wearable[tiab] OR digital health[tiab]) AND (rehabilitation[tiab] OR older adults[tiab] OR exercise[tiab])"
-      },
-      {
-        "id": "fnirs",
-        "name": "뇌영상·fNIRS",
-        "q": "(near-infrared spectroscopy[tiab] OR fNIRS[tiab] OR EEG[tiab]) AND (exercise[tiab] OR motor[tiab] OR pain[tiab] OR older adults[tiab])"
-      },
-      {
-        "id": "sport",
-        "name": "스포츠의학",
-        "q": "(sports medicine[tiab] OR athletes[tiab] OR sports injury[tiab]) AND (prevention[tiab] OR rehabilitation[tiab] OR performance[tiab])"
+        "id": "lancet",
+        "name": "Lancet 계열",
+        "ta": "(Lancet[ta] OR Lancet Neurol[ta] OR Lancet Healthy Longev[ta] OR Lancet Psychiatry[ta] OR Lancet Digit Health[ta] OR Lancet Public Health[ta])"
       }
     ]
   }
