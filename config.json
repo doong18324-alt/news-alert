@@ -8,13 +8,53 @@
   "maxAgeHours": 24,
   "keep": 400,
   "sections": [
-    { "id": "science", "name": "과학", "emoji": "microscope", "topic": "SCIENCE" },
-    { "id": "tech", "name": "기술", "emoji": "computer", "topic": "TECHNOLOGY" },
-    { "id": "health", "name": "건강", "emoji": "stethoscope", "topic": "HEALTH" },
-    { "id": "business", "name": "경제", "emoji": "chart_with_upwards_trend", "topic": "BUSINESS" },
-    { "id": "world", "name": "세계", "emoji": "earth_asia", "topic": "WORLD" },
-    { "id": "culture", "name": "문화", "emoji": "art", "query": "전시 OR 공연 OR 도서 OR 역사 OR 문화유산" },
-    { "id": "medai", "name": "의료 AI", "emoji": "robot", "query": "의료 AI OR 디지털헬스" },
-    { "id": "aging", "name": "노인 건강", "emoji": "older_adult", "query": "노인 건강 OR 노쇠 OR 통합돌봄" }
+    {
+      "id": "science",
+      "name": "과학",
+      "emoji": "microscope",
+      "query": "연구진 OR 과학자 OR 우주 OR 과학 연구"
+    },
+    {
+      "id": "tech",
+      "name": "기술",
+      "emoji": "computer",
+      "query": "인공지능 OR 반도체 OR 스마트폰 OR 로봇 OR 신기술"
+    },
+    {
+      "id": "health",
+      "name": "건강",
+      "emoji": "stethoscope",
+      "topic": "HEALTH"
+    },
+    {
+      "id": "business",
+      "name": "경제",
+      "emoji": "chart_with_upwards_trend",
+      "topic": "BUSINESS"
+    },
+    {
+      "id": "world",
+      "name": "세계",
+      "emoji": "earth_asia",
+      "topic": "WORLD"
+    },
+    {
+      "id": "culture",
+      "name": "문화",
+      "emoji": "art",
+      "query": "전시 OR 공연 OR 도서 OR 역사 OR 문화유산"
+    },
+    {
+      "id": "medai",
+      "name": "의료 AI",
+      "emoji": "robot",
+      "query": "의료 AI OR 디지털헬스"
+    },
+    {
+      "id": "aging",
+      "name": "노인 건강",
+      "emoji": "older_adult",
+      "query": "노인 건강 OR 노쇠 OR 통합돌봄"
+    }
   ]
 }
