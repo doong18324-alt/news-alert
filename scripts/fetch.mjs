@@ -96,8 +96,9 @@ async function papers() {
     const [a] = await efetch([ids[0]]); await sleep(400);
     if (!a) continue;
     state.seen['p' + a.pmid] = Date.now();
-    const ko = await tr(a.title), sum = await tr(a.key);
-    out.push({ id: 'p' + a.pmid, sec: 'paper', sub: q.name, t: ko || a.title, en: a.title, sum: sum || a.key, src: a.jn, kind: TYPE_KO[a.type] || '', url: `https://pubmed.ncbi.nlm.nih.gov/${a.pmid}/`, time: Date.now(), added: Date.now(), sent: false });
+    const first = out.length === 0;
+    const ko = first ? await tr(a.title) : '', sum = first ? await tr(a.key) : '';
+    out.push({ id: 'p' + a.pmid, sec: 'paper', sub: q.name, t: ko || a.title, en: a.title, sum: sum || a.key, src: a.jn, kind: TYPE_KO[a.type] || '', url: `https://pubmed-ncbi-nlm-nih-gov.translate.goog/${a.pmid}/?_x_tr_sl=en&_x_tr_tl=ko&_x_tr_hl=ko`, orig: `https://pubmed.ncbi.nlm.nih.gov/${a.pmid}/`, time: Date.now(), added: Date.now(), sent: false });
     state.prr = (state.prr + n + 1) % qs.length; n = -1;
     if (out.length >= P.addPerRun) break;
   }
