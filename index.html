@@ -141,9 +141,9 @@ async function showPaper(pmid) {
     <h2>${esc(it.t || '')}</h2><div class="en" id="den">${esc(it.en || '')}</div>
     ${it.sum ? `<div class="box"><h3>핵심 결론</h3><div style="font-size:17px;line-height:1.65">${esc(it.sum)}</div></div>` : ''}
     <div class="box"><div class="row" style="justify-content:space-between"><h3 style="margin:0">초록 전체</h3><button class="btn" id="tbtn" hidden>한국어로 번역</button></div><div class="ab" id="ab" lang="en" style="margin-top:10px">불러오는 중…</div></div>
-    <div class="row"><a class="btn" href="https://pubmed.ncbi.nlm.nih.gov/${pmid}/" target="_blank" rel="noopener">PubMed 원문</a><a class="btn ghost" id="doi" hidden target="_blank" rel="noopener">저널 페이지</a></div></div>`;
+    <div class="row"><a class="btn" id="doi" hidden target="_blank" rel="noopener">저널 원문 보기</a></div></div>`;
   let a;
-  try { a = await abstractOf(pmid); } catch (e) { $('#ab').textContent = '초록을 불러오지 못했습니다. PubMed 원문에서 확인해 주세요.'; return; }
+  try { a = await abstractOf(pmid); } catch (e) { $('#ab').textContent = '초록을 불러오지 못했습니다. 잠시 후 다시 열어 주세요.'; return; }
   if (!it.t) { box.querySelector('h2').textContent = a.title; }
   if (!it.src) $('#djn').textContent = a.jn;
   if (a.doi) { $('#doi').href = 'https://doi.org/' + a.doi; $('#doi').hidden = false; }
