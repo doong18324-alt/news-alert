@@ -25,7 +25,7 @@ function parse(xml, sec) {
     if (src && t.endsWith(' - ' + src)) t = t.slice(0, -(src.length + 3));
     const time = Date.parse(tag(x, 'pubDate')) || Date.now();
     return { id: hash(norm(t)), t, src, url: tag(x, 'link'), time, sec: sec.id };
-  }).filter(i => i.t && i.url);
+  }).filter(i => i.t && i.url && /[가-힣]/.test(i.t) && !/[\u0600-\u06FF]/.test(i.src));
 }
 
 async function get(sec) {
