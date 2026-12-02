@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f7">
+<title>지식 알림</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--sub:#6e6e73;--line:#e5e5ea;--acc:#0a7cff}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#f5f5f7;--sub:#98989d;--line:#2c2c2e;--acc:#409cff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 18px) 16px 60px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
+h1{font-size:30px;letter-spacing:-.03em;margin:0}
+.upd{font-size:13px;color:var(--sub)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:none;position:sticky;top:0;background:var(--bg);z-index:2}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:0;border-radius:999px;padding:9px 15px;font:600 15px Pretendard,sans-serif;background:var(--card);color:var(--ink);cursor:pointer}
+.chip.on{background:var(--ink);color:var(--bg)}
+.day{font-size:14px;font-weight:700;color:var(--sub);margin:18px 4px 8px}
+a.card{display:block;text-decoration:none;color:inherit;background:var(--card);border-radius:16px;padding:14px 16px;margin-bottom:8px}
+a.card:active{transform:scale(.99)}
+.meta{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--sub);margin-bottom:5px}
+.sec{font-weight:700;color:var(--acc)}
+.dot{width:7px;height:7px;border-radius:50%;background:#ff3b30;display:inline-block}
+.t{font-size:19px;font-weight:600;line-height:1.42;letter-spacing:-.02em}
+.empty{color:var(--sub);text-align:center;padding:40px 0}
+details.setup{background:var(--card);border-radius:16px;padding:12px 16px;margin:6px 0 14px;font-size:15px;line-height:1.6}
+details.setup summary{font-weight:700;cursor:pointer}
+.topic{display:flex;gap:8px;align-items:center;margin:8px 0}
+.topic code{flex:1;background:var(--bg);padding:8px 10px;border-radius:10px;font-size:15px}
+.btn{border:0;border-radius:10px;padding:8px 12px;font:600 14px Pretendard,sans-serif;background:var(--acc);color:#fff;cursor:pointer}
+.more{display:block;width:100%;margin-top:10px;background:var(--card);color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>지식 알림</h1><div class="upd" id="upd"></div></header>
+  <details class="setup" id="setup"><summary>휴대폰 알림 받기 설정</summary>
+    <ol style="padding-left:20px;margin:8px 0">
+      <li>ntfy 앱을 엽니다.</li>
+      <li>오른쪽 아래 <b>+</b>(구독)를 누르고, 아래 주제 이름을 넣습니다. 서버는 기본값(ntfy.sh) 그대로 둡니다.</li>
+      <li>구독하면 1시간마다 분야별 새 기사가 알림으로 옵니다. 밤 11시~아침 7시에는 쌓아 두었다가 아침 7시에 한 번에 알려 드립니다.</li>
+    </ol>
+    <div class="topic"><code id="topic"></code><button class="btn" id="copy">복사</button></div>
+  </details>
+  <div class="chips" id="chips"></div>
+  <div id="list"><div class="empty">불러오는 중…</div></div>
+</div>
+<script>
+const RAW = 'https://raw.githubusercontent.com/doong18324-alt/news-alert/main/';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let feed = null, cur = localStorage.getItem('sec') || 'all', shown = 60;
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`; };
+const dayOf = t => { const d = new Date(t), n = new Date(); const k = x => x.toDateString(); if (k(d) === k(n)) return '오늘'; n.setDate(n.getDate() - 1); if (k(d) === k(n)) return '어제'; return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
+async function load() {
+  for (const u of [RAW + 'data/feed.json?t=' + Date.now(), 'data/feed.json?t=' + Date.now()]) {
+    try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) return await r.json(); } catch (e) {}
+  }
+  return null;
+}
+function render() {
+  if (!feed) { $('#list').innerHTML = '<div class="empty">아직 모은 기사가 없습니다. 첫 수집 후 표시됩니다.</div>'; return; }
+  const names = Object.fromEntries((feed.sections || []).map(s => [s.id, s.name]));
+  $('#upd').textContent = feed.updated ? `${ago(feed.updated)} 갱신` : '';
+  $('#chips').innerHTML = [['all', '전체'], ...(feed.sections || []).map(s => [s.id, s.name])].map(([id, n]) => `<button class="chip ${cur === id ? 'on' : ''}" data-id="${id}">${esc(n)}</button>`).join('');
+  document.querySelectorAll('.chip').forEach(b => b.onclick = () => { cur = b.dataset.id; localStorage.setItem('sec', cur); shown = 60; render(); scrollTo({ top: 0 }); });
+  const items = feed.items.filter(i => cur === 'all' || i.sec === cur).sort((a, b) => b.time - a.time);
+  if (!items.length) { $('#list').innerHTML = '<div class="empty">이 분야의 기사가 아직 없습니다.</div>'; return; }
+  let html = '', last = '';
+  for (const i of items.slice(0, shown)) {
+    const d = dayOf(i.time); if (d !== last) { html += `<div class="day">${d}</div>`; last = d; }
+    html += `<a class="card" href="${esc(i.url)}" target="_blank" rel="noopener"><div class="meta">${i.sent === true ? '<span class="dot" title="알림 보냄"></span>' : ''}<span class="sec">${esc(names[i.sec] || '')}</span><span>${esc(i.src)}</span><span>· ${ago(i.time)}</span></div><div class="t">${esc(i.t)}</div></a>`;
+  }
+  if (items.length > shown) html += `<button class="btn more" id="more">더 보기 (${items.length - shown}건)</button>`;
+  $('#list').innerHTML = html;
+  if ($('#more')) $('#more').onclick = () => { shown += 60; render(); };
+}
+(async () => {
+  fetch('config.json?t=' + Date.now()).then(r => r.json()).then(c => { $('#topic').textContent = c.ntfyTopic; }).catch(() => {});
+  $('#copy').onclick = () => navigator.clipboard.writeText($('#topic').textContent).then(() => { $('#copy').textContent = '복사됨'; setTimeout(() => $('#copy').textContent = '복사', 1500); });
+  if (!localStorage.getItem('setupSeen')) { $('#setup').open = true; localStorage.setItem('setupSeen', '1'); }
+  feed = await load(); render();
+  setInterval(async () => { const f = await load(); if (f) { feed = f; render(); } }, 5 * 60000);
+})();
+</script>
+</body>
+</html>

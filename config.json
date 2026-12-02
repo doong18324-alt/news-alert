@@ -1,0 +1,20 @@
+{
+  "ntfyTopic": "ghu-news-3oxs2cyx98",
+  "appUrl": "https://doong18324-alt.github.io/news-alert/",
+  "perRun": 3,
+  "quietStart": 23,
+  "quietEnd": 7,
+  "digestHour": 7,
+  "maxAgeHours": 24,
+  "keep": 400,
+  "sections": [
+    { "id": "science", "name": "과학", "emoji": "microscope", "topic": "SCIENCE" },
+    { "id": "tech", "name": "기술", "emoji": "computer", "topic": "TECHNOLOGY" },
+    { "id": "health", "name": "건강", "emoji": "stethoscope", "topic": "HEALTH" },
+    { "id": "business", "name": "경제", "emoji": "chart_with_upwards_trend", "topic": "BUSINESS" },
+    { "id": "world", "name": "세계", "emoji": "earth_asia", "topic": "WORLD" },
+    { "id": "culture", "name": "문화", "emoji": "art", "query": "전시 OR 공연 OR 도서 OR 역사 OR 문화유산" },
+    { "id": "medai", "name": "의료 AI", "emoji": "robot", "query": "의료 AI OR 디지털헬스" },
+    { "id": "aging", "name": "노인 건강", "emoji": "older_adult", "query": "노인 건강 OR 노쇠 OR 통합돌봄" }
+  ]
+}
